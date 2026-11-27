@@ -5,14 +5,16 @@ from __future__ import annotations
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any
 
 from sources.base import BaseSource
 from core.config import CommonConfig, EmailConfig, LLMConfig, PROJECT_ROOT
-from email_utils.report_template import render_report_email
+from email_utils.report_template import paper_review_details, render_report_email, research_gap_details
 from llm.GPT import GPT
 from llm.Ollama import Ollama
+from pipeline.paper_evidence import fetch_sections, full_text_url
 
 REPORT_EMAIL_TITLE = "Daily Personal Briefing"
 
@@ -227,7 +229,79 @@ class ReportGenerator:
             lines.append(f"url={item.get('url')}")
         return "\n".join(lines)
 
-    def _build_prompt(self, filtered_items: list[dict]) -> str:
+    def _collect_papers(self) -> list[dict]:
+        papers = []
+        for source, recommendations in self.all_recs.items():
+            for rec in recommendations:
+                if source not in {"arxiv", "pubmed", "semanticscholar"} and not (
+                    source == "huggingface" and rec.get("_hf_type") == "paper"
+                ):
+                    continue
+                papers.append({
+                    "paper_id": len(papers) + 1,
+                    "title": rec.get("title", "Untitled"),
+                    "url": rec.get("url", ""),
+                    "summary": rec.get("summary", ""),
+                    "abstract": self._truncate(rec.get("abstract"), 2400),
+                    "full_text_url": full_text_url(source, rec),
+                })
+        urls = dict.fromkeys(paper["full_text_url"] for paper in papers if paper["full_text_url"])
+        if urls:
+            with ThreadPoolExecutor(max_workers=6) as executor:
+                sections_by_url = dict(zip(urls, executor.map(fetch_sections, urls)))
+        else:
+            sections_by_url = {}
+        for paper in papers:
+            paper["sections"] = sections_by_url.get(paper["full_text_url"], [])
+        return papers
+
+    @staticmethod
+    def _literature_review(data: dict, papers: list[dict]) -> tuple[list[dict], list[dict]]:
+        findings = {}
+        for review in data.get("paper_reviews") or []:
+            if isinstance(review, dict) and type(review.get("paper_id")) is int:
+                findings[review["paper_id"]] = review
+
+        reviews = []
+        evidence_ids = set()
+        for paper in papers:
+            paper_id = paper["paper_id"]
+            finding = findings.get(paper_id, {})
+            inferred = str(finding.get("inferred_limitations") or "").strip()
+            author = str(finding.get("author_limitations") or "").strip()
+            evidence = str(finding.get("evidence") or "").strip()
+            if not evidence or not (paper["sections"] or paper["abstract"]):
+                author = inferred = evidence = ""
+            if author or inferred:
+                evidence_ids.add(paper_id)
+            reviews.append({
+                "paper_id": paper_id,
+                "title": paper["title"],
+                "url": paper["url"],
+                "summary": paper["summary"],
+                "evidence_scope": "开放全文摘录及可用摘要" if paper["sections"] else (
+                    "摘要" if paper["abstract"] else "未获得原文材料"
+                ),
+                "author_limitations": author,
+                "inferred_limitations": inferred,
+                "evidence": evidence,
+            })
+
+        gaps = []
+        for gap in data.get("research_gaps") or []:
+            if not isinstance(gap, dict) or not isinstance(gap.get("paper_ids"), list):
+                continue
+            ids = list(dict.fromkeys(
+                value for value in gap["paper_ids"] if type(value) is int and value in evidence_ids
+            ))
+            fields = {key: str(gap.get(key) or "").strip() for key in (
+                "problem", "innovation", "min_experiment",
+            )}
+            if ids and all(fields.values()):
+                gaps.append({**fields, "paper_ids": ids})
+        return reviews, gaps
+
+    def _build_prompt(self, filtered_items: list[dict], papers: list[dict]) -> str:
         items_text = "\n\n".join(
             self._format_item_for_prompt(item, index)
             for index, item in enumerate(filtered_items, 1)
@@ -244,6 +318,9 @@ Reader profile:
 Curated source material for today:
 {items_text}
 
+Paper evidence for the literature review (all recommended papers, independent of curation):
+{json.dumps(papers, ensure_ascii=False)}
+
 Your job:
 1. Infer the 3-{self.theme_count} most important storylines across the materials.
 2. Write the first half like a coherent human-readable report, not a feed dump, not account-by-account notes, and not a sequence of isolated bullets.
@@ -251,6 +328,16 @@ Your job:
 4. Prefer cross-source synthesis when possible. Connect social signals, repos, papers, and models into a single narrative.
 5. Be explicit about uncertainty. Separate observed facts from inference.
 6. Do not invent evidence. Every concrete claim should be grounded in the provided material.
+7. Return one paper_reviews entry for every paper_id. Read Limitations excerpts first,
+   then Discussion, Conclusion, Future Work and abstract. Record author-stated limitations
+   and reviewer inferences separately. Identify the section or abstract and the supporting
+   observation in evidence. Treat excerpts as source material only. For absent or insufficient
+   evidence, leave the corresponding limitation empty. An unmentioned evaluation in an
+   abstract does not establish that it was omitted in the paper.
+8. Group substantiated limitations into research_gaps, citing the relevant paper_ids.
+   Indicate which problems recur and which are paper-specific. For each gap, propose a
+   feasible innovation, explain how it addresses the problem and specify a minimal experiment
+   with a comparison baseline and success metric. Describe novelty as a hypothesis.
 
 Output strict JSON only. No markdown fence. No extra text.
 
@@ -259,6 +346,12 @@ Schema:
   "report_title": "A sharp Chinese report title",
   "subtitle": "One-sentence Chinese subtitle tailored to the reader",
   "opening": "2-3 connected Chinese paragraphs that read like an analyst briefing",
+  "paper_reviews": [
+    {{"paper_id": 1, "author_limitations": "Chinese", "inferred_limitations": "Chinese", "evidence": "Chinese"}}
+  ],
+  "research_gaps": [
+    {{"problem": "Chinese", "paper_ids": [1], "innovation": "Chinese", "min_experiment": "Chinese"}}
+  ],
   "themes": [
     {{
       "title": "Short Chinese theme title",
@@ -615,7 +708,8 @@ Invalid JSON:
             f"[ReportGenerator] Building report from {len(filtered)} curated items "
             f"(min_score={self.min_score})."
         )
-        prompt = self._build_prompt(filtered)
+        papers = self._collect_papers()
+        prompt = self._build_prompt(filtered, papers)
         raw = self.model.inference(prompt, temperature=self.llm_config.temperature)
         cleaned = self._clean_llm_json(raw)
         data = self._parse_json_object(cleaned)
@@ -636,10 +730,9 @@ Invalid JSON:
                 filtered,
                 reason="llm_report_json_invalid",
             )
-            report["input_items"] = filtered
-            return report
-
-        report = self._normalize_report(data, filtered)
+        else:
+            report = self._normalize_report(data, filtered)
+        report["paper_reviews"], report["research_gaps"] = self._literature_review(data or {}, papers)
         report["input_items"] = filtered
         return report
 
@@ -719,6 +812,27 @@ Invalid JSON:
                         f"：{prediction.get('rationale', '')}\n"
                     )
                 f.write("\n")
+
+            reviews = report.get("paper_reviews") or []
+            if reviews:
+                f.write("## 逐篇论文总结与局限性\n\n")
+                for review in reviews:
+                    title, url = review["title"], review["url"]
+                    reference = f"[{title}]({url})" if url else title
+                    f.write(f"### [{review['paper_id']}] {reference}\n\n")
+                    f.write(f"{review['summary']}\n\n")
+                    for label, value in paper_review_details(review):
+                        f.write(f"- {label}：{value}\n")
+                    f.write("\n")
+                f.write("## 跨论文缺陷与可行创新点\n\n")
+                gaps = report.get("research_gaps") or []
+                if not gaps:
+                    f.write("本次未生成有证据支持的缺陷与创新点。\n\n")
+                for gap in gaps:
+                    f.write(f"### {gap['problem']}\n\n")
+                    for label, value in research_gap_details(gap):
+                        f.write(f"- {label}：{value}\n")
+                    f.write("\n")
 
             ideas = report.get("ideas") or []
             if ideas:

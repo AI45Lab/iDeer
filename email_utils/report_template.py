@@ -80,6 +80,51 @@ def _render_watch(watch: dict) -> str:
     """
 
 
+def paper_review_details(review: dict) -> list[tuple[str, str]]:
+    return [
+        ("阅读材料", review["evidence_scope"]),
+        ("作者指出的局限", review["author_limitations"] or "现有材料未确认"),
+        ("基于材料推断的局限", review["inferred_limitations"] or "现有材料不足以判断"),
+        ("依据", review["evidence"] or "暂无可核实的局限性依据"),
+    ]
+
+
+def research_gap_details(gap: dict) -> list[tuple[str, str]]:
+    return [
+        ("相关论文", "、".join(f"[{paper_id}]" for paper_id in gap["paper_ids"])),
+        ("可行创新点", gap["innovation"]),
+        ("最小验证实验", gap["min_experiment"]),
+    ]
+
+
+def _render_details(details: list[tuple[str, str]]) -> str:
+    return "<ul>" + "".join(
+        f"<li><strong>{_escape(label)}</strong>：{_escape(value)}</li>"
+        for label, value in details
+    ) + "</ul>"
+
+
+def _render_literature_review(report: dict) -> str:
+    reviews = report.get("paper_reviews") or []
+    if not reviews:
+        return ""
+    parts = ['<div class="section-title">逐篇论文总结与局限性</div>']
+    for review in reviews:
+        title = _escape(review["title"])
+        if review["url"]:
+            title = f'<a href="{_escape(review["url"])}">{title}</a>'
+        parts.append(f"<h3>[{review['paper_id']}] {title}</h3><p>{_escape(review['summary'])}</p>")
+        parts.append(_render_details(paper_review_details(review)))
+    parts.append('<div class="section-title">跨论文缺陷与可行创新点</div>')
+    gaps = report.get("research_gaps") or []
+    if not gaps:
+        parts.append("<p>本次未生成有证据支持的缺陷与创新点。</p>")
+    for gap in gaps:
+        parts.append(f"<h3>{_escape(gap['problem'])}</h3>")
+        parts.append(_render_details(research_gap_details(gap)))
+    return "".join(parts)
+
+
 def render_report_email(report: dict) -> str:
     title = _escape(report.get("report_title", "Daily Personal Briefing"))
     subtitle = _escape(report.get("subtitle", ""))
@@ -165,6 +210,7 @@ def render_report_email(report: dict) -> str:
         + interpretation_html
         + '<div class="section-title" style="border-bottom-color:#2563eb;">短期预测</div>'
         + predictions_html
+        + _render_literature_review(report)
         + '<div class="section-title" style="border-bottom-color:#ea580c;">想法与机会</div>'
         + ideas_html
         + '<div class="section-title" style="border-bottom-color:#64748b;">继续跟踪</div>'
