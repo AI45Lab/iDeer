@@ -10,11 +10,44 @@ import argparse
 from datetime import datetime, timezone
 import time
 import smtplib
+import ssl
+from http.client import HTTPConnection
+from urllib.parse import urlsplit
 from email.header import Header
 from email.mime.text import MIMEText
 from email.utils import parseaddr, formataddr
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import threading
+
+
+class _SMTPProxy:
+    def _get_socket(self, host, port, timeout):
+        proxy_url = os.getenv("SMTP_HTTP_PROXY")
+        if not proxy_url:
+            return super()._get_socket(host, port, timeout)
+
+        proxy = urlsplit(proxy_url)
+        if proxy.scheme != "http" or not proxy.hostname or proxy.username is not None:
+            raise ValueError("SMTP_HTTP_PROXY must be an HTTP proxy URL without credentials")
+        connection = HTTPConnection(proxy.hostname, proxy.port, timeout=timeout)
+        connection.set_tunnel(host, port)
+        try:
+            connection.connect()
+            sock = connection.sock
+            if isinstance(self, smtplib.SMTP_SSL):
+                sock = ssl.create_default_context().wrap_socket(sock, server_hostname=host)
+        except Exception:
+            connection.close()
+            raise
+        return sock
+
+
+class _SMTP(_SMTPProxy, smtplib.SMTP):
+    pass
+
+
+class _SMTP_SSL(_SMTPProxy, smtplib.SMTP_SSL):
+    pass
 
 
 class BaseSource(ABC):
@@ -409,15 +442,16 @@ class BaseSource(ABC):
 
         try:
             if email_config.smtp_port == 465:
-                server = smtplib.SMTP_SSL(email_config.smtp_server, email_config.smtp_port, timeout=20)
+                server = _SMTP_SSL(email_config.smtp_server, email_config.smtp_port, timeout=20)
             else:
-                server = smtplib.SMTP(email_config.smtp_server, email_config.smtp_port, timeout=20)
+                server = _SMTP(email_config.smtp_server, email_config.smtp_port, timeout=20)
                 server.ehlo()
-                server.starttls()
+                context = ssl.create_default_context() if os.getenv("SMTP_HTTP_PROXY") else None
+                server.starttls(context=context)
                 server.ehlo()
         except Exception as e:
             print(f"Primary SMTP mode failed: {e}, trying SSL fallback...")
-            server = smtplib.SMTP_SSL(email_config.smtp_server, email_config.smtp_port, timeout=20)
+            server = _SMTP_SSL(email_config.smtp_server, email_config.smtp_port, timeout=20)
 
         server.login(email_config.sender, email_config.sender_password)
         server.sendmail(email_config.sender, receivers, msg.as_string())
