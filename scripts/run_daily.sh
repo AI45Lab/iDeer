@@ -25,6 +25,12 @@ else
 fi
 SOURCES=(${DAILY_SOURCES:-arxiv semanticscholar huggingface rss})
 ARXIV_CATEGORIES=(${ARXIV_CATEGORIES:-cs.AI cs.CL cs.LG})
+read -r -a ARXIV_VENUE_VALUES <<< "${ARXIV_VENUES-iclr neurips cvpr}"
+read -r -a ARXIV_VENUE_YEAR_VALUES <<< "${ARXIV_VENUE_YEARS:-}"
+ARXIV_VENUE_ARGS=(--arxiv_venues "${ARXIV_VENUE_VALUES[@]}")
+if [ "${#ARXIV_VENUE_YEAR_VALUES[@]}" -gt 0 ]; then
+  ARXIV_VENUE_ARGS+=(--arxiv_venue_years "${ARXIV_VENUE_YEAR_VALUES[@]}")
+fi
 GH_LANGUAGES=(${GH_LANGUAGES:-all})
 HF_CONTENT_TYPES=(${HF_CONTENT_TYPES:-papers})
 RSS_URLS=(${RSS_URLS:-https://imjuya.github.io/juya-ai-daily/rss.xml})
@@ -87,6 +93,7 @@ fi
   --arxiv_categories "${ARXIV_CATEGORIES[@]}" \
   --arxiv_max_entries "${ARXIV_MAX_ENTRIES:-100}" \
   --arxiv_max_papers "${ARXIV_MAX_PAPERS:-60}" \
+  "${ARXIV_VENUE_ARGS[@]}" \
   --ss_max_results "${SS_MAX_RESULTS:-60}" \
   --ss_max_papers "${SS_MAX_PAPERS:-30}" \
   --ss_year "${SS_YEAR:-}" \

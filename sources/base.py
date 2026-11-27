@@ -116,6 +116,7 @@ class BaseSource(ABC):
     # Maximum items in the final email/output. Subclass get_max_items() controls
     # per-source fetch limits; this caps the actual recommendations delivered.
     MAX_RECOMMEND = 15
+    SUMMARY_HAS_METRICS = True
 
     def get_max_items(self) -> int:
         """Return the max number of items to recommend. Override in subclass."""
@@ -232,15 +233,16 @@ class BaseSource(ABC):
                 if result:
                     recommendations.append(result)
 
-        limit = min(self.get_max_items(), self.MAX_RECOMMEND)
-        recommendations = sorted(
-            recommendations, key=lambda x: x.get("score", 0), reverse=True
-        )[:limit]
+        ranked = sorted(recommendations, key=lambda x: x.get("score", 0), reverse=True)
+        recommendations = self.select_recommendations(ranked)
 
         if self.save_dir:
             self._save_markdown(recommendations)
 
         return recommendations
+
+    def select_recommendations(self, ranked: list[dict]) -> list[dict]:
+        return ranked[:min(self.get_max_items(), self.MAX_RECOMMEND)]
 
     def _save_markdown(self, recommendations: list[dict]):
         save_path = os.path.join(self.save_dir, f"{self.run_date}.md")
@@ -282,13 +284,21 @@ class BaseSource(ABC):
         """.format(overview)
 
         if fields and len(fields) >= 2:
+            stats_line = (
+                '<p class="summary-item__stats">⭐ XXX stars (+YYY today) 或 👍 ZZ upvotes 或 ❤️ NN likes</p>'
+                if self.SUMMARY_HAS_METRICS else ""
+            )
+            stats_instruction = (
+                '重要：每个推荐项必须包含真实的互动数据（如 GitHub 项目的 stars/today stars、论文的 upvotes、模型的 likes/downloads、推文的点赞/转发），从上面的摘要中提取，放在 <p class="summary-item__stats"> 标签中。禁止省略此数据行。'
+                if self.SUMMARY_HAS_METRICS else ""
+            )
             fields_sections = "\n".join([
                 f"""              <div class="summary-section">
                 <h2>{f} 方向</h2>
                 <ol class="summary-list">
                   <li class="summary-item">
                     <div class="summary-item__header"><span class="summary-item__title">标题/名称</span><span class="summary-pill">类型</span></div>
-                    <p class="summary-item__stats">⭐ XXX stars (+YYY today) 或 👍 ZZ upvotes 或 ❤️ NN likes</p>
+                    {stats_line}
                     <p><strong>推荐理由：</strong>...</p>
                     <p><strong>关键亮点：</strong>...</p>
                   </li>
@@ -314,7 +324,7 @@ class BaseSource(ABC):
             </div>
 
             用中文撰写内容。每个方向 section 中的推荐项请包含推荐理由和关键亮点。
-            重要：每个推荐项必须包含真实的互动数据（如 GitHub 项目的 stars/today stars、论文的 upvotes、模型的 likes/downloads、推文的点赞/转发），从上面的摘要中提取，放在 <p class="summary-item__stats"> 标签中。禁止省略此数据行。
+            {stats_instruction}
             """
         else:
             template = self.get_summary_prompt_template()

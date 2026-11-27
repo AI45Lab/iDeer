@@ -325,6 +325,8 @@ ideer clean --before 2026-04-01               # 清理旧数据
 ideer serve                                    # 启动 Web UI
 ```
 
+日报启用 `arxiv` 时，会根据研究兴趣自动生成英文关键词，检索 ICLR、NeurIPS 和 CVPR，并与 arXiv 论文一起评分、总结和发送。每个会议默认先查当年，有匹配即采用该届结果，否则查上一届。可在 `.env` 中设置 `ARXIV_VENUES` 和 `ARXIV_VENUE_YEARS`，值用空格分隔。将 `ARXIV_VENUES` 设为空可关闭会议检索。
+
 ## 完整日报机
 
 想要定时自动跑 + 收邮件 + 生成报告和点子？

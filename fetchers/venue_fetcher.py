@@ -107,6 +107,7 @@ def search_venue_papers(venues, years, query="", max_results=30, *, cache_dir=No
     """Return up to max_results papers matching all query terms in title or available abstract.
 
     Supply an iterable of venue names and an iterable of four-digit years.
+    An iterable of queries matches papers against any of the queries.
     Cache each complete catalog per UTC day independently of the query.
     """
     venues = list(dict.fromkeys(venue.strip().lower() for venue in venues))
@@ -121,7 +122,8 @@ def search_venue_papers(venues, years, query="", max_results=30, *, cache_dir=No
 
     today = datetime.now(timezone.utc).date().isoformat()
     root = Path(cache_dir) if cache_dir is not None else PROJECT_ROOT / "state" / "fetch_cache" / "venue"
-    terms = query.casefold().split()
+    queries = [query] if isinstance(query, str) else query
+    term_groups = [phrase.casefold().split() for phrase in queries]
     matches = []
     for venue in venues:
         for year in years:
@@ -134,6 +136,19 @@ def search_venue_papers(venues, years, query="", max_results=30, *, cache_dir=No
                     atomic_write_json(cache_path, papers)
             for paper in papers:
                 searchable = f"{paper['title']} {paper.get('abstract', '')}".casefold()
-                if all(term in searchable for term in terms):
+                if any(all(term in searchable for term in terms) for terms in term_groups):
                     matches.append({**paper, "venue": venue, "year": int(year)})
     return matches[:max_results]
+
+
+def fetch_venue_abstract(paper):
+    """Read the abstract from an official paper page when absent from its catalog."""
+    if paper.get("abstract"):
+        return paper["abstract"]
+    page = _catalog(paper["url"])
+    abstract = page.select_one({
+        "iclr": ".abstract-text-inner",
+        "neurips": ".paper-abstract, #abstract",
+        "cvpr": "#abstract",
+    }[paper["venue"]])
+    return abstract.get_text(" ", strip=True) if abstract else ""

@@ -113,7 +113,10 @@ class ReportGenerator:
             "detail": "",
         }
 
-        if source_name == "github":
+        if source_name == "arxiv" and rec.get("venue"):
+            normalized["source_label"] = rec.get("category") or source_label
+            normalized["detail"] = self._truncate(rec.get("abstract", ""), 260)
+        elif source_name == "github":
             normalized["entity"] = str(rec.get("repo_name", rec.get("title", ""))).strip()
             normalized["detail"] = " / ".join(
                 part
