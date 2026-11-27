@@ -31,8 +31,13 @@ class ArxivSource(BaseSource):
         ]
         self.venue_cache_dir = PROJECT_ROOT / common_config.state_dir / "fetch_cache" / "venue"
         if self.venues:
-            self.default_title = "Daily arXiv & Conference Papers"
+            self.default_title = (
+                "Daily arXiv & Conference Papers" if self.categories else "Daily Conference Papers"
+            )
 
+        self.papers_by_category = {}
+        if not self.categories:
+            return
         cache_key = f"papers_{'_'.join(sorted(self.categories))}_{self.max_entries}"
         cached = self._load_fetch_cache(cache_key)
         if cached is not None:
@@ -48,8 +53,8 @@ class ArxivSource(BaseSource):
     @staticmethod
     def add_arguments(parser: argparse.ArgumentParser):
         parser.add_argument(
-            "--arxiv_categories", nargs="+", default=["cs.AI"],
-            help="[arXiv] Categories to fetch (e.g. cs.AI cs.CL cs.CV)",
+            "--arxiv_categories", nargs="*", default=["cs.AI"],
+            help="[arXiv] Categories to fetch (e.g. cs.AI cs.CL cs.CV). Pass no values to skip preprints.",
         )
         parser.add_argument(
             "--arxiv_max_entries", type=int, default=100,
@@ -61,8 +66,8 @@ class ArxivSource(BaseSource):
         )
         parser.add_argument(
             "--arxiv_venues", nargs="*", choices=["iclr", "neurips", "cvpr"],
-            default=["iclr", "neurips", "cvpr"],
-            help="[arXiv] Include these conferences in the same email. Pass no values to disable.",
+            default=[],
+            help="[arXiv] Include these conferences in the same email.",
         )
         parser.add_argument(
             "--arxiv_venue_years", nargs="+", type=int,
@@ -243,9 +248,10 @@ Research interests:
         return "179,27,27"
 
     def get_section_header(self) -> str:
-        cats = ", ".join(self.categories)
-        title = "arXiv & Conference Papers" if self.venues else "arXiv Papers"
-        return f'<div class="section-title" style="border-bottom-color: #b31b1b;">📄 {title} ({escape(cats)})</div>'
+        title = self.default_title.removeprefix("Daily ") if self.venues else "arXiv Papers"
+        if self.categories:
+            title = f"{title} ({', '.join(self.categories)})"
+        return f'<div class="section-title" style="border-bottom-color: #b31b1b;">📄 {escape(title)}</div>'
 
     def build_summary_overview(self, recommendations: list[dict]) -> str:
         lines = []

@@ -23,9 +23,28 @@ else
   echo "No usable Python interpreter found." >&2
   exit 1
 fi
-SOURCES=(${DAILY_SOURCES:-arxiv semanticscholar huggingface rss})
+read -r -a SELECTED_SOURCES <<< "${DAILY_SOURCES:-arxiv semanticscholar huggingface rss}"
+SOURCES=()
+ARXIV_VENUE_VALUES=()
+for source in "${SELECTED_SOURCES[@]}"; do
+  case "$source" in
+    iclr|nips|neurips|cvpr)
+      venue="$source"
+      if [ "$venue" = "nips" ]; then
+        venue="neurips"
+      fi
+      if [[ " ${ARXIV_VENUE_VALUES[*]} " != *" $venue "* ]]; then
+        ARXIV_VENUE_VALUES+=("$venue")
+      fi
+      ;;
+    *) SOURCES+=("$source") ;;
+  esac
+done
 ARXIV_CATEGORIES=(${ARXIV_CATEGORIES:-cs.AI cs.CL cs.LG})
-read -r -a ARXIV_VENUE_VALUES <<< "${ARXIV_VENUES-iclr neurips cvpr}"
+if [ "${#ARXIV_VENUE_VALUES[@]}" -gt 0 ] && [[ " ${SOURCES[*]} " != *" arxiv "* ]]; then
+  SOURCES+=(arxiv)
+  ARXIV_CATEGORIES=()
+fi
 read -r -a ARXIV_VENUE_YEAR_VALUES <<< "${ARXIV_VENUE_YEARS:-}"
 ARXIV_VENUE_ARGS=(--arxiv_venues "${ARXIV_VENUE_VALUES[@]}")
 if [ "${#ARXIV_VENUE_YEAR_VALUES[@]}" -gt 0 ]; then

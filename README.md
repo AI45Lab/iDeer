@@ -203,6 +203,7 @@ python main.py --sources arxiv semanticscholar huggingface --save --skip_source_
   - `github arxiv`
   - `github huggingface semanticscholar`
   - `arxiv semanticscholar huggingface twitter`
+  - `arxiv iclr nips cvpr`（arXiv 与会议论文合并推送）
 - 如果启用了某个源，但没填它必需的 API 配置，运行时会失败
 
 #### 怎么用
@@ -325,7 +326,7 @@ ideer clean --before 2026-04-01               # 清理旧数据
 ideer serve                                    # 启动 Web UI
 ```
 
-日报启用 `arxiv` 时，会根据研究兴趣自动生成英文关键词，检索 ICLR、NeurIPS 和 CVPR，并与 arXiv 论文一起评分、总结和发送。每个会议默认先查当年，有匹配即采用该届结果，否则查上一届。可在 `.env` 中设置 `ARXIV_VENUES` 和 `ARXIV_VENUE_YEARS`，值用空格分隔。将 `ARXIV_VENUES` 设为空可关闭会议检索。
+在 `.env` 的 `DAILY_SOURCES` 中加入 `iclr`、`nips`（NeurIPS）或 `cvpr` 即可启用对应会议。例如 `DAILY_SOURCES="arxiv iclr nips cvpr"`。日报根据研究兴趣生成英文关键词，检索选中的会议，并把论文合并到同一封邮件。可仅选择会议，也可与 `arxiv` 一起选。每个会议默认先查当年，有匹配即采用该届结果，否则查上一届。通过 `ARXIV_VENUE_YEARS` 可指定查询年份，多个年份用空格分隔。
 
 ## 完整日报机
 
