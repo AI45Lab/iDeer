@@ -318,6 +318,7 @@ ideer init                                     # 初始化工作目录
 ideer run --sources arxiv huggingface          # 运行推荐管线
 ideer run --sources arxiv --ideas --report     # 带 ideas + 跨源报告
 ideer fetch arxiv --categories cs.AI --max 10  # 单独抓取，输出 JSON
+ideer fetch venue --venues iclr,neurips,cvpr --years 2025 --query "diffusion policy" --max 2
 ideer fetch rss --max 10                       # 抓取默认 RSS 订阅
 ideer clean --dry-run                          # 预览缓存占用
 ideer clean --before 2026-04-01               # 清理旧数据

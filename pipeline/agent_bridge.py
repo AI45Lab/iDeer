@@ -228,7 +228,7 @@ def main():
     # --- fetch: run a fetcher and print JSON ---
     p_fetch = sub.add_parser("fetch", help="Run a fetcher and print JSON to stdout")
     p_fetch.add_argument("source", choices=["arxiv", "huggingface", "github",
-                                             "semanticscholar", "twitter", "pubmed", "rss"])
+                                             "semanticscholar", "twitter", "pubmed", "rss", "venue"])
     p_fetch.add_argument("--categories", nargs="+", default=["cs.AI"])
     p_fetch.add_argument("--max", type=int, default=30)
     p_fetch.add_argument("--queries", nargs="+", default=[])
@@ -236,6 +236,9 @@ def main():
     p_fetch.add_argument("--since", type=str, default="daily")
     p_fetch.add_argument("--content_type", nargs="+", default=["papers"])
     p_fetch.add_argument("--rss_urls", "--urls", nargs="+", default=[])
+    p_fetch.add_argument("--venues", help="Comma-separated venues: iclr, neurips (nips), cvpr")
+    p_fetch.add_argument("--years", help="Comma-separated conference years")
+    p_fetch.add_argument("--query", default="", help="Keywords for venue search")
 
     # --- save-items: save scored items from stdin JSON ---
     p_save = sub.add_parser("save-items", help="Save scored items (JSON from stdin)")
@@ -266,8 +269,14 @@ def main():
         # corrupt the JSON output.
         real_stdout = sys.stdout
         sys.stdout = sys.stderr
-        items = _run_fetcher(args)
-        sys.stdout = real_stdout
+        try:
+            items = _run_fetcher(args)
+        except ValueError as error:
+            if args.source != "venue":
+                raise
+            p_fetch.error(str(error))
+        finally:
+            sys.stdout = real_stdout
         json.dump(items, real_stdout, ensure_ascii=False, indent=2)
 
     elif args.command == "save-items":
@@ -290,7 +299,14 @@ def main():
 
 
 def _run_fetcher(args) -> list:
-    if args.source == "arxiv":
+    if args.source == "venue":
+        from fetchers.venue_fetcher import search_venue_papers
+
+        if not args.venues or not args.years:
+            raise ValueError("Venue search requires --venues and --years")
+        return search_venue_papers(args.venues.split(","), args.years.split(","), args.query, args.max)
+
+    elif args.source == "arxiv":
         from fetchers.arxiv_fetcher import fetch_papers_for_categories
         by_cat = fetch_papers_for_categories(args.categories, max_entries=args.max)
         items = []
