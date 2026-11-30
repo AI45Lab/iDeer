@@ -219,9 +219,7 @@ def codex_executable():
     configured = os.environ.get("IDEER_CODEX_BIN")
     if configured:
         return shutil.which(configured)
-    return shutil.which("codex") or shutil.which(
-        "/mnt/shared-storage-user/caipengxiang/.local/bin/codex"
-    )
+    return shutil.which("codex")
 
 
 def ask_codex(question, session, materials):

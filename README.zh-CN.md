@@ -31,7 +31,7 @@ Streamlit 页面支持同时选择多个日报日期。新对话默认启用所�
 
 展开「日报 HTML 预览」，可按归档日期打开综合日报、各来源邮件简报和当天保存的其他 HTML 文件。
 
-在仓库根目录运行以下命令，然后打开 `http://127.0.0.1:8501`。
+安装并登录 Codex CLI 后，在仓库根目录运行以下命令，然后打开 `http://127.0.0.1:8501`。
 
 ```bash
 python -m pip install -r requirements-chat.txt

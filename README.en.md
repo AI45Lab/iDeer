@@ -25,6 +25,25 @@ iDeer is a **multi-source intelligence aggregator with scheduled delivery**. You
 
 Its core value is simple: **turn repetitive manual patrol across multiple platforms into passive intake through one digest email.**
 
+## Research Chat
+
+The Streamlit app lets you select several digest dates at once. A new conversation includes the available summaries for those dates by default. Use the summary source selector to choose the combined digest, arXiv, Hugging Face, or daily Ideas. To focus on a few papers, clear the summary sources and select individual papers or Ideas. The sidebar lists the selected items and links to their originals when available. You can add Markdown notes from `my_ideas/` individually or enable the personal Ideas source to include them together.
+
+Expand the HTML digest preview to browse combined digests, source-specific email digests, and other saved HTML files by archive date.
+
+Install and sign in to the Codex CLI. Then run these commands from the repository root and open `http://127.0.0.1:8501`.
+
+```bash
+python -m pip install -r requirements-chat.txt
+python -m streamlit run streamlit_app.py --server.address 127.0.0.1
+```
+
+The app creates a thread with `codex exec` and continues it with `codex exec resume`. Codex uses its CLI login and configuration and can use relevant installed skills. Each app session stores its selected materials, messages, and Codex thread ID in its own JSON file under `history/sessions/`. Set `IDEER_CODEX_BIN` before launch if you need to specify the Codex executable.
+
+If Codex needs a proxy, set `IDEER_CODEX_PROXY=http://127.0.0.1:7890` in the repository's `.env` and substitute your proxy address. This setting applies to the Codex processes launched by Research Chat.
+
+The app is designed for local use and runs Codex in read-only mode. It sends your question and selected materials to the Codex model. Paper answers use the archived summaries and selected paper records, with web search disabled. Resuming a thread requires the same Codex account and local session directory. If the thread is unavailable and resuming fails, click Retry to start a new thread from the saved messages.
+
 ## Who Needs iDeer
 
 <table>
