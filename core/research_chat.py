@@ -205,27 +205,40 @@ def ask_codex(question, session, materials):
             for m in materials
         ],
     }
-    if not thread:
-        payload["prior_messages"] = [
-            {"role": message["role"], "content": message["content"]}
-            for message in session["messages"]
-        ]
-    prompt = RESEARCH_INSTRUCTIONS + "\n\n" + json.dumps(payload, ensure_ascii=False)
     command = [
         executable, "exec", "-c", 'approval_policy="never"',
         "-c", 'sandbox_mode="read-only"', "-c", 'shell_environment_policy.inherit="none"',
     ]
+    for attempt in range(2):
+        if not thread:
+            payload["prior_messages"] = [
+                {"role": message["role"], "content": message["content"]}
+                for message in session["messages"]
+            ]
+        prompt = RESEARCH_INSTRUCTIONS + "\n\n" + json.dumps(payload, ensure_ascii=False)
+        answer, thread, failure = _run_codex(command, prompt, thread)
+        if failure is None:
+            return answer, thread
+        if attempt == 0 and "workspace routing discovery failed" in failure.casefold():
+            # Rebuild from saved turns so the failed question is only sent once in the new thread.
+            thread = None
+            continue
+        raise RuntimeError(failure)
+
+
+def _run_codex(command, prompt, thread):
+    failure = None
     with NamedTemporaryFile() as answer_file:
         output = ["--json", "-o", answer_file.name]
         if thread:
-            command.extend(["resume", *output, str(UUID(thread)), "-"])
+            args = [*command, "resume", *output, str(UUID(thread)), "-"]
         else:
-            command.extend([*output, "-"])
+            args = [*command, *output, "-"]
         try:
-            result = subprocess.run(command, cwd=PROJECT_ROOT, input=prompt, text=True,
+            result = subprocess.run(args, cwd=PROJECT_ROOT, input=prompt, text=True,
                                     capture_output=True, timeout=300, check=False)
         except subprocess.TimeoutExpired as error:
-            raise RuntimeError("Codex 等待超过 5 分钟。") from error
+            raise RuntimeError("Codex 单次请求等待超过 5 分钟。") from error
         for line in result.stdout.splitlines():
             try:
                 event = json.loads(line)
@@ -233,7 +246,19 @@ def ask_codex(question, session, materials):
                 continue
             if event.get("type") == "thread.started":
                 thread = str(UUID(event["thread_id"]))
+            elif event.get("type") == "turn.failed":
+                failure = event.get("error", {}).get("message") or "本轮请求失败。"
+            elif event.get("type") == "error" and failure is None:
+                failure = event.get("message")
         answer = Path(answer_file.name).read_text(encoding="utf-8").strip()
-    if result.returncode or not answer or not thread:
-        raise RuntimeError("Codex 未返回完整回答。请检查 CLI 登录和网络后重试。")
-    return answer, thread
+    if not result.returncode and answer and thread:
+        return answer, thread, None
+    if not failure and "workspace routing discovery failed" in result.stderr.casefold():
+        failure = "workspace routing discovery failed"
+    if failure:
+        return None, thread, f"Codex 请求失败（{failure[:500]}）"
+    if result.returncode:
+        return None, thread, f"Codex CLI 执行失败（退出码 {result.returncode}）。"
+    if not answer:
+        return None, thread, "Codex 已结束本轮请求，但未返回回答。"
+    return None, thread, "Codex 返回了回答，但缺少会话 ID。"
