@@ -40,6 +40,8 @@ python -m streamlit run streamlit_app.py --server.address 127.0.0.1
 
 网页通过 `codex exec` 创建线程，并用 `codex exec resume` 续聊。Codex 使用 CLI 自己的登录和配置，可调用该环境中已安装的适用 Skills。每个网页会话的资料选择、对话记录和 Codex 线程 ID 保存在 `history/sessions/` 的独立 JSON 文件中。需要指定 Codex 路径时，在启动前设置 `IDEER_CODEX_BIN`。
 
+如果 Codex CLI 需要通过代理联网，可在项目根目录的 `.env` 中设置 `IDEER_CODEX_PROXY=http://127.0.0.1:7890`，将地址替换为你的代理地址。此配置仅用于研究对话启动的 Codex 进程。
+
 此入口面向本机使用，Codex 以只读模式运行，选中资料及问题会交给 Codex 模型处理。论文问答以已归档的汇总和指定文章的记录为依据，网页搜索已关闭。原生续聊依赖当前 Codex 账号及其本地会话目录。如果线程丢失，首次续聊会报错，点击重试会用已保存的消息创建新线程。
 
 ## 谁需要 iDeer

@@ -19,7 +19,7 @@ def run_cli(monkeypatch):
         calls = []
 
         def run(command, *, input, **kwargs):
-            calls.append((command, json.loads(input.split("\n\n", 1)[1])))
+            calls.append((command, json.loads(input.split("\n\n", 1)[1]), kwargs))
             status, events, answer = replies[len(calls) - 1]
             Path(command[command.index("-o") + 1]).write_text(answer, encoding="utf-8")
             return subprocess.CompletedProcess(command, status, "\n".join(map(json.dumps, events)), "")
@@ -59,3 +59,17 @@ def test_cli_failure_reports_turn_error_without_retrying(run_cli):
     with pytest.raises(RuntimeError, match="context length exceeded"):
         research_chat.ask_codex("问题", research_chat.new_session([]), [])
     assert len(calls) == 1
+
+
+
+def test_configured_proxy_applies_only_to_codex(run_cli, monkeypatch):
+    proxy = "http://127.0.0.1:7890"
+    monkeypatch.setenv("IDEER_CODEX_PROXY", proxy)
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9999")
+    calls = run_cli([(0, [{"type": "thread.started", "thread_id": THREAD}], "回答")])
+
+    assert research_chat.ask_codex("问题", research_chat.new_session([]), []) == ("回答", THREAD)
+    child_env = calls[0][2]["env"]
+    for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        assert child_env[key] == proxy
+    assert research_chat.os.environ["HTTPS_PROXY"] == "http://127.0.0.1:9999"

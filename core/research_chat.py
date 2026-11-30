@@ -262,6 +262,11 @@ def ask_codex(question, session, materials):
 
 def _run_codex(command, prompt, thread):
     failure = None
+    env = None
+    if proxy := os.environ.get("IDEER_CODEX_PROXY"):
+        env = os.environ.copy()
+        for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+            env[key] = env[key.lower()] = proxy
     with NamedTemporaryFile() as answer_file:
         output = ["--json", "-o", answer_file.name]
         if thread:
@@ -269,7 +274,7 @@ def _run_codex(command, prompt, thread):
         else:
             args = [*command, *output, "-"]
         try:
-            result = subprocess.run(args, cwd=PROJECT_ROOT, input=prompt, text=True,
+            result = subprocess.run(args, cwd=PROJECT_ROOT, env=env, input=prompt, text=True,
                                     capture_output=True, timeout=300, check=False)
         except subprocess.TimeoutExpired as error:
             raise RuntimeError("Codex 单次请求等待超过 5 分钟。") from error

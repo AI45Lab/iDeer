@@ -5,6 +5,7 @@ from html import escape
 
 import streamlit as st
 
+from core.config import PROJECT_ROOT, load_dotenv
 from core.research_chat import (
     SUMMARY_LABELS,
     ask_codex,
@@ -19,6 +20,8 @@ from core.research_chat import (
     save_session,
     session_lock,
 )
+
+load_dotenv(PROJECT_ROOT / ".env", keys={"IDEER_CODEX_PROXY"})
 
 
 def show_references(references):
