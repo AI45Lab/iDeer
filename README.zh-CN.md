@@ -27,20 +27,20 @@ iDeer 是一个**多源信息聚合 + 定时推送**工具。你告诉它你关�
 
 ## 研究对话
 
-Streamlit 页面支持同时选择多个日报日期、文章和 Ideas，再向 Codex 提问。日期按照日报归档日期筛选。个人 Idea 可放在 `my_ideas/` 下的 Markdown 文件中，随时可以选择。回答会带资料编号，方便回查。
+Streamlit 页面支持同时选择多个日报日期。新对话默认启用所选日期下已有的日报汇总，逐篇选择为空。用「按来源使用汇总」调整综合日报、arXiv、Hugging Face 和每日 Ideas 等来源。若只想问几篇文章，清空汇总来源，再用「指定文章与 Ideas」逐篇添加。侧边栏会列出选中的条目和可用的原文链接。放在 `my_ideas/` 下的 Markdown 笔记可单篇选取，也可手动启用「个人 Ideas」整组加入。
 
 展开「日报 HTML 预览」，可按归档日期打开综合日报、各来源邮件简报和当天保存的其他 HTML 文件。
 
 在仓库根目录运行以下命令，然后打开 `http://127.0.0.1:8501`。
 
 ```bash
-/mnt/shared-storage-user/caipengxiang/miniconda3/bin/conda run -n py3.10 python -m pip install -r requirements-chat.txt
-/mnt/shared-storage-user/caipengxiang/miniconda3/bin/conda run --no-capture-output -n py3.10 python -m streamlit run streamlit_app.py --server.address 127.0.0.1
+python -m pip install -r requirements-chat.txt
+python -m streamlit run streamlit_app.py --server.address 127.0.0.1
 ```
 
 网页通过 `codex exec` 创建线程，并用 `codex exec resume` 续聊。Codex 使用 CLI 自己的登录和配置，可调用该环境中已安装的适用 Skills。每个网页会话的资料选择、对话记录和 Codex 线程 ID 保存在 `history/sessions/` 的独立 JSON 文件中。需要指定 Codex 路径时，在启动前设置 `IDEER_CODEX_BIN`。
 
-此入口面向本机使用，Codex 以只读模式运行，选中资料及问题会交给 Codex 模型处理。页面使用日报已有摘要和 Idea 正文作为初始证据，原文可从资料区打开。原生续聊依赖当前 Codex 账号及其本地会话目录。如果线程丢失，首次续聊会报错，点击重试会用已保存的消息创建新线程。
+此入口面向本机使用，Codex 以只读模式运行，选中资料及问题会交给 Codex 模型处理。论文问答以已归档的汇总和指定文章的记录为依据，网页搜索已关闭。原生续聊依赖当前 Codex 账号及其本地会话目录。如果线程丢失，首次续聊会报错，点击重试会用已保存的消息创建新线程。
 
 ## 谁需要 iDeer
 

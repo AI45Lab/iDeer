@@ -6,6 +6,7 @@ from html import escape
 import streamlit as st
 
 from core.research_chat import (
+    SUMMARY_LABELS,
     ask_codex,
     codex_executable,
     list_daily_html,
@@ -13,6 +14,7 @@ from core.research_chat import (
     list_sessions,
     load_materials,
     load_session,
+    load_summaries,
     new_session,
     save_session,
     session_lock,
@@ -102,44 +104,72 @@ st.markdown('<p class="ideer-brand">iDeer / 研究对话</p>', unsafe_allow_html
 st.title(session["title"] if session["messages"] else "今天想研究什么？")
 
 article_widget = f"{uid}-materials"
+summary_widget = f"{uid}-summaries"
+
+
+def reset_date_filters():
+    st.session_state.pop(article_widget, None)
+    st.session_state.pop(summary_widget, None)
+
+
 with st.expander("参考资料", expanded=not session["messages"]):
     selected_days = st.multiselect("日报日期", days,
                                    default=[day for day in session["dates"] if day in days],
                                    key=f"{uid}-dates",
-                                   on_change=st.session_state.pop,
-                                   args=(article_widget, None))
+                                   on_change=reset_date_filters)
     catalog = load_materials(selected_days)
+    summaries = load_summaries(selected_days, catalog)
+    available_sources = list(summaries)
+    saved_sources = session.get("summary_sources")
+    default_sources = [source for source in available_sources if source != "my_ideas"]
+    summary_selection = st.multiselect(
+        "按来源使用汇总", available_sources,
+        default=default_sources if saved_sources is None else [
+            source for source in available_sources if source in saved_sources
+        ],
+        format_func=lambda source: SUMMARY_LABELS.get(source, source),
+        key=summary_widget,
+        help="按所选日期使用已归档的日报与摘要。个人 Ideas 需手动启用，与日期无关。",
+    )
+    summary_preference = saved_sources
+    if summary_selection != default_sources or saved_sources is not None:
+        hidden_sources = [source for source in (saved_sources or []) if source not in available_sources]
+        summary_preference = hidden_sources + summary_selection
+
     # Remember selections outside the current date filter so users can return to them.
     selection_key = f"{uid}-selection"
     if selection_key not in st.session_state:
         st.session_state[selection_key] = session["materials"]
     previous = st.session_state[selection_key]
-    selected = st.multiselect("文章与 Ideas", list(catalog),
+    selected = st.multiselect("指定文章与 Ideas", list(catalog),
                               default=[key for key in previous if key in catalog],
                               format_func=lambda key: catalog[key].label,
                               key=article_widget)
     selection = [key for key in previous if key not in catalog] + selected
     st.session_state[selection_key] = selection
-    materials = [catalog[key] for key in selected]
+    articles = [catalog[key] for key in selected]
+    materials = [item for source in summary_selection for item in summaries[source]] + articles
     references = [item.reference() for item in materials]
-    if materials:
-        st.caption(f"本轮引用 {len(materials)} 项资料")
-        show_references(references)
-    elif not catalog:
-        st.caption("所选日期暂无可用资料。")
+    st.caption(f"本轮使用 {len(materials) - len(articles)} 份汇总、{len(articles)} 项指定资料。")
+
+if articles:
+    with st.sidebar:
+        with st.expander("已选文章与 Ideas", expanded=True):
+            show_references(item.reference() for item in articles)
 
 show_daily_html(selected_days)
 
-if (selected_days != session["dates"] or selection != session["materials"]) and uid in by_id:
+settings = dict(dates=selected_days, materials=selection, summary_sources=summary_preference)
+if any(session.get(key) != value for key, value in settings.items()) and uid in by_id:
     try:
         with session_lock(uid):
             latest = load_session(uid)
-            latest.update(dates=selected_days, materials=selection)
+            latest.update(settings)
             save_session(latest)
     except (RuntimeError, OSError) as error:
         st.warning(str(error))
 elif uid not in by_id:
-    session.update(dates=selected_days, materials=selection)
+    session.update(settings)
 
 for message in session["messages"]:
     with st.chat_message(message["role"]):
@@ -172,7 +202,7 @@ if question and question.strip():
     try:
         with session_lock(uid):
             latest = load_session(uid) if uid in by_id else session
-            record = dict(latest, dates=selected_days, materials=selection)
+            record = dict(latest, **settings)
             with st.chat_message("user"):
                 st.markdown(question)
             with st.spinner("Codex 正在阅读资料并组织回答…"):
