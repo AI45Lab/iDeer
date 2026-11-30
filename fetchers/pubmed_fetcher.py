@@ -147,6 +147,7 @@ def _parse_article(article) -> dict[str, Any]:
             break
 
     url = f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/"
+    pmc_tag = article.find("ArticleId", IdType="pmc")
 
     return {
         "paper_id": pmid,
@@ -156,6 +157,7 @@ def _parse_article(article) -> dict[str, Any]:
         "journal": journal,
         "year": year,
         "doi": doi,
+        "pmcid": pmc_tag.get_text(strip=True) if pmc_tag else "",
         "url": url,
     }
 

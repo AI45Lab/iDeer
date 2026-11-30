@@ -23,8 +23,33 @@ else
   echo "No usable Python interpreter found." >&2
   exit 1
 fi
-SOURCES=(${DAILY_SOURCES:-arxiv semanticscholar huggingface rss})
+read -r -a SELECTED_SOURCES <<< "${DAILY_SOURCES:-arxiv semanticscholar huggingface rss}"
+SOURCES=()
+ARXIV_VENUE_VALUES=()
+for source in "${SELECTED_SOURCES[@]}"; do
+  case "$source" in
+    iclr|nips|neurips|cvpr)
+      venue="$source"
+      if [ "$venue" = "nips" ]; then
+        venue="neurips"
+      fi
+      if [[ " ${ARXIV_VENUE_VALUES[*]} " != *" $venue "* ]]; then
+        ARXIV_VENUE_VALUES+=("$venue")
+      fi
+      ;;
+    *) SOURCES+=("$source") ;;
+  esac
+done
 ARXIV_CATEGORIES=(${ARXIV_CATEGORIES:-cs.AI cs.CL cs.LG})
+if [ "${#ARXIV_VENUE_VALUES[@]}" -gt 0 ] && [[ " ${SOURCES[*]} " != *" arxiv "* ]]; then
+  SOURCES+=(arxiv)
+  ARXIV_CATEGORIES=()
+fi
+read -r -a ARXIV_VENUE_YEAR_VALUES <<< "${ARXIV_VENUE_YEARS:-}"
+ARXIV_VENUE_ARGS=(--arxiv_venues "${ARXIV_VENUE_VALUES[@]}")
+if [ "${#ARXIV_VENUE_YEAR_VALUES[@]}" -gt 0 ]; then
+  ARXIV_VENUE_ARGS+=(--arxiv_venue_years "${ARXIV_VENUE_YEAR_VALUES[@]}")
+fi
 GH_LANGUAGES=(${GH_LANGUAGES:-all})
 HF_CONTENT_TYPES=(${HF_CONTENT_TYPES:-papers})
 RSS_URLS=(${RSS_URLS:-https://imjuya.github.io/juya-ai-daily/rss.xml})
@@ -87,6 +112,7 @@ fi
   --arxiv_categories "${ARXIV_CATEGORIES[@]}" \
   --arxiv_max_entries "${ARXIV_MAX_ENTRIES:-100}" \
   --arxiv_max_papers "${ARXIV_MAX_PAPERS:-60}" \
+  "${ARXIV_VENUE_ARGS[@]}" \
   --ss_max_results "${SS_MAX_RESULTS:-60}" \
   --ss_max_papers "${SS_MAX_PAPERS:-30}" \
   --ss_year "${SS_YEAR:-}" \

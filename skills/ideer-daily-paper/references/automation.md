@@ -16,9 +16,7 @@ FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYHOUR=13;BYMINUTE=0
 
 ## Working directory
 
-```text
-/Users/liyu/iDeer
-```
+Set the working directory to the root of your iDeer checkout.
 
 ## Recommended automation prompt
 

@@ -1,7 +1,9 @@
+import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -132,6 +134,50 @@ class ReportGeneratorTest(unittest.TestCase):
             self.assertTrue((Path(tmpdir) / "report.md").exists())
             self.assertTrue((Path(tmpdir) / "report.html").exists())
             self.assertIn("Daily Personal Briefing", html)
+
+    def test_review_covers_papers_outside_curation_and_renders_grounded_gaps(self):
+        self.generator.max_items = 1
+        self.generator.all_recs["arxiv"] = [{
+            "title": "Limited evaluation",
+            "url": "https://arxiv.org/abs/2604.12345",
+            "summary": "论文总结",
+            "score": 2,
+        }]
+        self.generator.model = QueueModel([json.dumps({
+            "paper_reviews": [{
+                "paper_id": 2,
+                "author_limitations": "仅评测英文",
+                "evidence": "Limitations 明确限定为英文",
+            }],
+            "research_gaps": [{
+                "paper_ids": [2, 99],
+                "problem": "语言覆盖有限",
+                "innovation": "扩展多语种评测",
+                "min_experiment": "对比英文基线并检测成功率下降",
+            }],
+        })])
+
+        with patch("pipeline.paper_evidence.requests.get") as get:
+            get.return_value.content = (
+                b"<section><h2>Limitations</h2><p>Evaluation covers English only.</p></section>"
+            )
+            report = self.generator.generate()
+        get.assert_called_once_with("https://arxiv.org/html/2604.12345", timeout=8)
+        self.assertIn("Evaluation covers English only.", self.generator.model.prompts[0])
+        self.assertEqual(len(report["input_items"]), 1)
+        self.assertEqual(len(report["paper_reviews"]), 2)
+        self.assertEqual(report["paper_reviews"][0]["author_limitations"], "")
+        self.assertEqual(report["paper_reviews"][1]["author_limitations"], "仅评测英文")
+        self.assertEqual(report["research_gaps"][0]["paper_ids"], [2])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            self.generator.save_dir = tmpdir
+            self.generator.email_cache_path = str(Path(tmpdir) / "report.html")
+            self.generator.save(report)
+            markdown = (Path(tmpdir) / "report.md").read_text(encoding="utf-8")
+            self.assertIn("仅评测英文", markdown)
+            self.assertIn("扩展多语种评测", markdown)
+            self.assertIn("扩展多语种评测", self.generator.render_email(report))
 
 
 if __name__ == "__main__":

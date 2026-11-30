@@ -162,6 +162,10 @@ def cmd_fetch(args):
         argv.extend(["--content_type"] + args.content_type)
     if args.rss_urls:
         argv.extend(["--rss_urls"] + args.rss_urls)
+    for option in ("venues", "years", "query"):
+        value = getattr(args, option)
+        if value is not None:
+            argv.extend([f"--{option}", value])
 
     sys.argv = argv
     from pipeline.agent_bridge import main
@@ -231,12 +235,15 @@ def main():
 
     # --- fetch ---
     p_fetch = sub.add_parser("fetch", help="Fetch items from a source (JSON to stdout)")
-    p_fetch.add_argument("source", choices=["arxiv", "huggingface", "github", "semanticscholar", "twitter", "pubmed", "rss"])
+    p_fetch.add_argument("source", choices=["arxiv", "huggingface", "github", "semanticscholar", "twitter", "pubmed", "rss", "venue"])
     p_fetch.add_argument("--categories", nargs="+", default=None)
     p_fetch.add_argument("--max", type=int, default=30)
     p_fetch.add_argument("--queries", nargs="+", default=None)
     p_fetch.add_argument("--content-type", dest="content_type", nargs="+", default=None)
     p_fetch.add_argument("--rss-urls", dest="rss_urls", nargs="+", default=None)
+    p_fetch.add_argument("--venues", help="Comma-separated venues: iclr, neurips (nips), cvpr")
+    p_fetch.add_argument("--years", help="Comma-separated conference years")
+    p_fetch.add_argument("--query", help="Keywords for venue search")
 
     # --- clean ---
     p_clean = sub.add_parser("clean", help="Clear caches and/or history")

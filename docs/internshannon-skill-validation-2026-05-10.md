@@ -2,7 +2,7 @@
 
 Date: 2026-05-10
 
-This record validates the `ideer-daily-paper-chatbot` skill against the local InternShannon / 书安 v0.2.1 desktop app and the iDeer checkout at `/Users/liyu/Documents/daily-recommender`.
+This record validates the `ideer-daily-paper-chatbot` skill against the local InternShannon / 书安 v0.2.1 desktop app and a local iDeer checkout.
 
 ## App and skill installation
 
@@ -27,7 +27,7 @@ python3 skills/ideer-daily-paper-chatbot/scripts/install_internshannon_skill.py 
 Observed:
 
 ```text
-Installed workspace skill: /Users/liyu/.a3s/workspace/skills/ideer-daily-paper-chatbot.md
+Installed workspace skill: ~/.a3s/workspace/skills/ideer-daily-paper-chatbot.md
 Installed bundled skill: /Applications/Intern Shannon.app/Contents/Resources/skills/ideer-daily-paper-chatbot.md
 Updated bundled manifest: /Applications/Intern Shannon.app/Contents/Resources/skills/managed-skills.json
 InternShannon skill API contains ideer-daily-paper-chatbot: True
@@ -36,8 +36,8 @@ InternShannon skill API contains ideer-daily-paper-chatbot: True
 The materialized skill points to the current repo:
 
 ```text
-PROJECT_DIR: /Users/liyu/Documents/daily-recommender
-SKILL_DIR: /Users/liyu/Documents/daily-recommender/skills/ideer-daily-paper-chatbot
+PROJECT_DIR: <repo-root>
+SKILL_DIR: <repo-root>/skills/ideer-daily-paper-chatbot
 ```
 
 ## Skill discovery through the local app API
@@ -135,8 +135,8 @@ Command:
 Observed:
 
 ```text
-/Users/liyu/Documents/daily-recommender/chatbot_test_outputs/2026-05-10/report.html
-/Users/liyu/Documents/daily-recommender/chatbot_test_outputs/2026-05-10/digest_email.html
+<repo-root>/chatbot_test_outputs/2026-05-10/report.html
+<repo-root>/chatbot_test_outputs/2026-05-10/digest_email.html
 ```
 
 ## Scheduled task support

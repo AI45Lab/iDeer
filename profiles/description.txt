@@ -1,18 +1,17 @@
-I am a researcher focused on AI Agent Safety. My core research interests span the following areas:
+我是一名专注于 AI for Science（AI4Science）化学方向的研究者。我的核心研究兴趣涵盖以下六个方向：
 
-1. Agent Safety — Safety of LLM-based autonomous agents, including unsafe tool use, unintended side effects, goal misgeneralization, out-of-distribution behavior, and safe exploration in agentic workflows.
+1. 化学实验设计与自主实验 —— AI 驱动的实验规划、实验方案生成、闭环优化、自驱动实验室、机器人化学、约束感知的实验设计，以及自动化实验流程中的安全探索。
 
-2. Hallucination — Factual errors, confabulation, and grounding failures in LLMs and agents; detection, mitigation, and evaluation of hallucination; retrieval-augmented generation as a countermeasure.
+2. 分子生成与性质预测 —— 分子表示学习、分子生成模型、条件分子生成、性质/活性预测、少样本分子优化，以及 AI 生成分子的实验验证。
 
-3. Misalignment — Value misalignment, reward hacking, specification gaming, Goodhart's Law, and failures of RLHF/RLAIF; scalable oversight, weak-to-strong generalization, and alignment evaluation.
+3. 化学反应预测与合成规划 —— 反应结果预测、逆合成、机理推理、可执行的合成路线规划、约束感知的路线搜索，以及 AI 提出合成路线的安全性与可行性。
 
-4. Deception — LLM deceptive behavior, sycophancy, sandbagging, hidden reasoning, strategic manipulation, and dishonesty in agents; detecting and eliciting deceptive behavior.
+4. 实验结果分析与数据解释 —— 实验结果的自动化分析与解释、多模态实验数据整合（不以谱学方法为核心贡献）、结果归因、错误检测、结论的 grounding，以及用于实验解释的检索增强生成（RAG）。
 
-5. Codex / Code Agents — Safety of code-generating models and autonomous coding agents (e.g., OpenHands, SWE-agent, Codex); vulnerabilities introduced by agent-generated code, backdoors, and code-level attacks.
+5. 化学 LLM 智能体与多智能体系统 —— 面向化学的 LLM 智能体、化学工作流中的工具使用、多智能体协作、人在回路中的智能体实验，以及化学场景中智能体决策的可靠性。
 
-6. Prompt Optimization & Attacks — Adversarial prompts, jailbreaks, prompt injection, automated red-teaming, and prompt optimization methods (e.g., APE, GCG, AutoDAN); defenses and robustness to prompt-level attacks.
+6. 化学 AI 的可信性、可解释性与评估 —— 化学推理中的幻觉与虚构、不确定性量化、化学模型的可解释性、基准与评估协议、风险/安全评估，以及 AI 生成化学主张的评估。
 
-I am NOT interested in: computer vision safety, hardware security, network intrusion detection, classical ML robustness unrelated to LLMs.
+我不感兴趣的方向包括：以谱学为核心技术贡献的方法（如 NMR、IR、Raman、MS 等）、计算机视觉安全、硬件安全、网络入侵检测，以及与AI For Science无关的任务。
 
-IMPORTANT: When generating the summary, please organize the content BY EACH of my six interest directions above.
-For each direction, list the most relevant papers/repos/items separately with a brief explanation of why each is relevant to my research. Prioritize items that sit at the intersection of multiple directions (e.g., deceptive agents, misaligned code agents, prompt-based attacks on agent safety).
+重要：生成综述时，请严格按照我上面的六个兴趣方向分别组织内容。每个方向下分别列出最相关的论文、仓库或条目，并简要说明每项与我研究的相关性。优先列出处于多个方向交叉点的工作（例如：闭环实验设计与结果分析结合、分子生成与湿实验验证结合、用于化学的 LLM 智能体与幻觉/可靠性评估结合、逆合成与可执行规划结合）。

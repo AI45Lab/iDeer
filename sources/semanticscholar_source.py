@@ -177,6 +177,7 @@ class SemanticScholarSource(BaseSource):
         return {
             "title": item["title"],
             "paper_id": item.get("paper_id", ""),
+            "arxiv_id": item.get("arxiv_id", ""),
             "abstract": item.get("abstract", ""),
             "summary": self._ensure_str(data["summary"]),
             "score": float(data["relevance"]),

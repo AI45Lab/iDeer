@@ -5,7 +5,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
-def load_dotenv(path: str = ".env") -> None:
+def load_dotenv(path: str | Path = ".env", *, keys: set[str] | None = None) -> None:
     """Load simple KEY=VALUE pairs from .env without overriding real env vars."""
     if not os.path.exists(path):
         return
@@ -22,6 +22,9 @@ def load_dotenv(path: str = ".env") -> None:
 
             if key.startswith("export "):
                 key = key[len("export "):].strip()
+
+            if keys is not None and key not in keys:
+                continue
 
             if value and value[0] == value[-1] and value[0] in ("'", '"'):
                 value = value[1:-1]
